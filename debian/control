@@ -1,0 +1,15 @@
+Source: armsom-overlay
+Section: admin
+Priority: optional
+Maintainer: ArmSoM SDK build <root@localhost>
+Build-Depends: debhelper-compat (= 13), python3 (>= 3.9), device-tree-compiler <!nocheck>
+Standards-Version: 4.6.2
+Rules-Requires-Root: no
+
+Package: armsom-overlay
+Architecture: all
+Depends: ${misc:Depends}, python3 (>= 3.9), device-tree-compiler, util-linux
+Description: Configure device tree overlays on ArmSoM boards
+ View and change the board's U-Boot overlay selections in a terminal menu.
+ Available options and resource conflicts come from the board configuration
+ and the installed device tree overlays.

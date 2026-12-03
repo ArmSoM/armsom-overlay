@@ -1,0 +1,104 @@
+#!/bin/bash
+# SPDX-License-Identifier: GPL-2.0-or-later
+set -eu
+
+usage() {
+    cat <<'EOF'
+usage: armsom-overlay [-h] [--boot-dir BOOT_DIR] [--list | --check]
+
+Edit the current board's U-Boot overlay selections without changing boot syntax.
+
+The active /boot/uEnv/uEnv.txt symlink selects the board configuration.
+Its dtoverlay lines determine menu entries and enabled state. DTBO metadata
+supplies titles, descriptions, board compatibility and exclusive resources.
+
+  -h, --help           show this help message and exit
+  --boot-dir BOOT_DIR  boot filesystem (default: /boot)
+  --list               list configured selections without writing
+  --check              validate configured selections without writing
+EOF
+}
+
+die() {
+    printf 'armsom-overlay: %s\n' "$*" >&2
+    exit 1
+}
+
+usage_error() {
+    printf 'armsom-overlay: %s\n' "$*" >&2
+    usage >&2
+    exit 2
+}
+
+mode=menu
+boot_dir=/boot
+while (($#)); do
+    arg=$1
+    prefix=${arg%%=*}
+    # Preserve the unique long-option prefixes accepted by the original CLI.
+    if [[ $prefix == --?* ]]; then
+        for option in --boot-dir --list --check --help; do
+            if [[ $option == "$prefix"* ]]; then
+                arg=$option${arg#"$prefix"}
+                break
+            fi
+        done
+    fi
+    case "$arg" in
+        -h|--help)
+            usage
+            exit 0
+            ;;
+        --boot-dir)
+            [[ $# -gt 1 && $2 != -* ]] || usage_error '--boot-dir needs a directory'
+            boot_dir=$2
+            shift
+            ;;
+        --boot-dir=*)
+            boot_dir=${arg#*=}
+            ;;
+        --list)
+            [[ $mode != check ]] || usage_error '--list and --check are mutually exclusive'
+            mode=list
+            ;;
+        --check)
+            [[ $mode != list ]] || usage_error '--list and --check are mutually exclusive'
+            mode=check
+            ;;
+        --)
+            [[ $# == 1 ]] || usage_error "unexpected argument: $2"
+            ;;
+        *) usage_error "unrecognized argument: $1" ;;
+    esac
+    shift
+done
+
+# Resolve aliases before deciding if this is the live boot filesystem.
+boot_dir=$(realpath -m -- "${boot_dir:-.}") || die 'Cannot resolve the boot directory.'
+if [[ $boot_dir == /boot || $boot_dir -ef /boot ]]; then
+    mountpoint -q /boot || die '/boot is not mounted. Finish boot partition initialization before using armsom-overlay.'
+    # Newer SDK images can identify the expected partition on the running root disk.
+    boot_helpers=/usr/lib/armsom/first-boot-common.sh
+    if [[ -r $boot_helpers ]]; then
+        source "$boot_helpers"
+        if declare -F first_boot_boot_device >/dev/null && expected=$(first_boot_boot_device); then
+            mounted=$(findmnt -nro SOURCE -M /boot) || die 'Cannot determine the /boot mount source.'
+            [[ $mounted -ef $expected ]] || die "/boot is mounted from $mounted; expected $expected."
+        fi
+    fi
+    if [[ $mode == menu ]]; then
+        options=$(findmnt -nro OPTIONS -M /boot) || die 'Cannot determine the /boot mount options.'
+        [[ ,$options, == *,rw,* ]] || die '/boot is read-only.'
+    fi
+fi
+
+if [[ $mode == menu ]]; then
+    (( EUID == 0 )) || die 'Run sudo armsom-overlay to save boot settings.'
+    [[ -t 0 && -t 2 ]] || die 'An interactive terminal is required.'
+    # Keep the same directory locked across exec, including configuration loading.
+    exec 9<"$boot_dir/uEnv" || die 'Cannot open the uEnv directory.'
+    flock -n 9 || die 'Another armsom-overlay session holds the uEnv directory lock, or the lock could not be acquired.'
+fi
+
+frontend=$(realpath -e -- "${BASH_SOURCE[0]}")
+exec /usr/bin/python3 -I "${frontend%/*}/../lib/armsom-overlay/overlay.py" "$mode" "$boot_dir"

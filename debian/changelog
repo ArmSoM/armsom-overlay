@@ -1,0 +1,13 @@
+armsom-overlay (1.0.1) bookworm; urgency=medium
+
+  * Support direct installation from source and use the same install target
+    for the Debian package.
+  * Run the configuration and save regression tests during package builds.
+
+ -- ArmSoM SDK build <root@localhost>  Thu, 03 Dec 2026 01:00:00 +0000
+
+armsom-overlay (1.0.0) bookworm; urgency=medium
+
+  * Package the ArmSoM device tree overlay configuration tool.
+
+ -- ArmSoM SDK build <root@localhost>  Thu, 03 Dec 2026 00:00:00 +0000
