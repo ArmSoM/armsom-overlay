@@ -1,5 +1,7 @@
 # ArmSoM Overlay
 
+简体中文 | [English](README.en.md)
+
 ArmSoM Debian 12 的设备树 Overlay 配置工具。在终端菜单里选择板上的外设配置，保存后重启生效。命令入口用 Bash 编写，Python 负责菜单、设备树元数据校验和启动配置写入。
 
 ## 在板上配置外设
@@ -14,28 +16,20 @@ sudo armsom-overlay
 
 只想查看时，用 `armsom-overlay --list` 列出各项的启用状态，用 `armsom-overlay --check` 校验当前已启用的配置。也可以用 `--boot-dir DIR` 指定要检查的启动目录。
 
-## 给尚未预装工具的板子安装
+## 在板上从源码构建并安装
 
-根据手头的文件，**任选下面一种方式**。安装完成后，运行 `sudo armsom-overlay` 打开菜单。
-
-### 已有 .deb 安装包
-
-把 SDK 的 `debian12/packages/arm64/armsom/` 目录中的 Overlay 安装包复制到板上。以 1.0.1 为例，在包所在目录执行以下命令。
+如果固件尚未预装工具，在 **Debian 12 板子的终端**执行以下命令，获取源码、安装工具并打开配置菜单。
 
 ```sh
-sudo apt install ./armsom-overlay_1.0.1_arm64.deb
-```
-
-### 已有源码
-
-将本仓库克隆或复制到 Debian 12 板上，在项目根目录执行以下两条命令。
-
-```sh
-sudo apt install make python3 device-tree-compiler util-linux
+sudo apt install git make python3 device-tree-compiler util-linux
+git clone https://github.com/ArmSoM/armsom-overlay.git
+cd armsom-overlay
+make
 sudo make install
+sudo armsom-overlay
 ```
 
-`sudo make install` 将入口装到 `/usr/sbin/armsom-overlay`，将 Python 模块装到 `/usr/lib/armsom-overlay/`。安装前也可以从源码目录运行 `./usr/sbin/armsom-overlay --list` 查看本板条目。单独运行 `make` 是可选的语法检查。
+工具由 Bash 和 Python 脚本组成。`make` 检查脚本语法，`sudo make install` 将命令安装到 `/usr/sbin/armsom-overlay`，将 Python 模块安装到 `/usr/lib/armsom-overlay/`。
 
 ## 为 SDK 制作预装包（维护者）
 
